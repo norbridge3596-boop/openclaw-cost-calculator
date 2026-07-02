@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenClaw Token Cost Calculator</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-secondary: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --pink: #f778ba;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  header {
+    text-align: center;
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--green), var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p { color: var(--text-secondary); margin-top: 8px; font-size: 0.95rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .card h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--accent);
+  }
+  .field-group { display: flex; flex-direction: column; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+  .field input, .field select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(88,166,255,0.15);
+  }
+  .field select option { background: var(--surface); }
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    grid-column: 1 / -1;
+  }
+  .result-card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 16px; color: var(--green); }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .metric {
+    text-align: center;
+    padding: 16px;
+    background: var(--bg);
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .metric .value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .metric .value.green { color: var(--green); }
+  .metric .value.orange { color: var(--orange); }
+  .metric .value.red { color: var(--red); }
+  .metric .label { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+  th { color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.7rem; }
+  td { color: var(--text); }
+  td:nth-child(2), td:nth-child(3) { font-family: monospace; text-align: right; }
+  .model-header { color: var(--accent); font-weight: 600; }
+  .highlight-row td { background: rgba(88,166,255,0.05); }
+  .row-green td { color: var(--green); }
+  .slider-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .slider-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+  .slider-value {
+    min-width: 40px;
+    text-align: center;
+    font-family: monospace;
+    color: var(--accent);
+  }
+  .note {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    padding: 8px;
+    text-align: center;
+    margin-top: 8px;
+  }
+  .preset-btns {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .preset-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .preset-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  footer {
+    text-align: center;
+    padding: 32px 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+    margin-top: 32px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>💰 OpenClaw Token Cost Calculator</h1>
+    <p>Estimate token costs across providers, compare models, and budget your agent runs.</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>📊 Usage Input</h2>
+      <div class="field-group">
+        <div class="field">
+          <label>Provider</label>
+          <select id="provider">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="google">Google Gemini</option>
+            <option value="deepseek" selected>DeepSeek</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="groq">Groq</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Model</label>
+          <select id="model"><option value="">Select a provider first</option></select>
+        </div>
+        <div class="field">
+          <label>Input Tokens</label>
+          <input type="number" id="inputTokens" value="100000" min="0" step="1000">
+        </div>
+        <div class="field">
+          <label>Output Tokens</label>
+          <input type="number" id="outputTokens" value="20000" min="0" step="1000">
+        </div>
+        <div class="field">
+          <label>Sessions per Day</label>
+          <input type="number" id="sessionsPerDay" value="50" min="1" max="10000" step="1">
+        </div>
+        <div class="field">
+          <label>Context Retention Rate</label>
+          <div class="slider-row">
+            <input type="range" id="contextRate" min="10" max="100" value="50">
+            <span class="slider-value" id="contextRateDisplay">50%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>⚡ Quick Presets</h2>
+      <div class="preset-btns">
+        <button class="preset-btn" data-input="5000" data-output="1000" data-sessions="20">Light Chat</button>
+        <button class="preset-btn active" data-input="100000" data-output="20000" data-sessions="50">Typical Agent</button>
+        <button class="preset-btn" data-input="500000" data-output="100000" data-sessions="10">Heavy Research</button>
+        <button class="preset-btn" data-input="1000000" data-output="200000" data-sessions="5">Code Review</button>
+        <button class="preset-btn" data-input="4000" data-output="500" data-sessions="200">Chat Heavy</button>
+      </div>
+      <h2 style="margin-top:20px;color:var(--green)">📈 Daily Estimates</h2>
+      <div class="field-group">
+        <div class="field">
+          <label>Est. Daily Cost</label>
+          <div style="font-size:1.8rem;font-weight:700;color:var(--green);font-family:monospace;" id="dailyCost">$0.00</div>
+        </div>
+        <div class="field">
+          <label>Est. Monthly Cost</label>
+          <div style="font-size:1.4rem;font-weight:600;color:var(--accent);font-family:monospace;" id="monthlyCost">$0.00</div>
+        </div>
+        <div class="field">
+          <label>Tokens per Session (avg)</label>
+          <div style="font-size:1rem;color:var(--text-secondary);font-family:monospace;" id="tokensPerSession">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <h2>🏷️ Model Pricing Comparison</h2>
+      <div class="table-wrap">
+        <table id="priceTable">
+          <thead>
+            <tr><th>Model</th><th>Input/M</th><th>Output/M</th><th>Per Session</th><th>Per Day</th><th>Per Month</th></tr>
+          </thead>
+          <tbody id="priceBody"></tbody>
+        </table>
+      </div>
+      <div class="note">Prices reflect current public pricing. Actual costs may vary with caching, discounts, or provider changes.</div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Built for the OpenClaw community · <a href="https://github.com/jarvis-ops" target="_blank">JARVIS Ops</a></p>
+  </footer>
+</div>
+
+<script>
+const MODELS = {
+  openai: [
+    { name: 'GPT-4.1', input: 2.00, output: 8.00 },
+    { name: 'GPT-4.1-mini', input: 0.40, output: 1.60 },
+    { name: 'GPT-4.1-nano', input: 0.10, output: 0.40 },
+    { name: 'GPT-4o', input: 2.50, output: 10.00 },
+    { name: 'GPT-4o-mini', input: 0.15, output: 0.60 },
+    { name: 'o3', input: 10.00, output: 40.00 },
+    { name: 'o3-mini', input: 1.10, output: 4.40 },
+    { name: 'o4-mini', input: 1.10, output: 4.40 },
+  ],
+  anthropic: [
+    { name: 'Claude Opus 4', input: 15.00, output: 75.00 },
+    { name: 'Claude Sonnet 4', input: 3.00, output: 15.00 },
+    { name: 'Claude Sonnet 4.5', input: 3.00, output: 15.00 },
+    { name: 'Claude Haiku 3.5', input: 0.80, output: 4.00 },
+  ],
+  google: [
+    { name: 'Gemini 2.5 Pro', input: 1.25, output: 5.00, note: 'tokens < 200K' },
+    { name: 'Gemini 2.5 Pro (200K+)', input: 2.50, output: 10.00 },
+    { name: 'Gemini 2.5 Flash', input: 0.15, output: 0.60, note: 'tokens < 200K' },
+    { name: 'Gemini 2.5 Flash (200K+)', input: 0.30, output: 1.50 },
+    { name: 'Gemini 3 Flash', input: 0.30, output: 1.50 },
+  ],
+  deepseek: [
+    { name: 'DeepSeek V4 Flash', input: 0.35, output: 1.40 },
+    { name: 'DeepSeek-R1', input: 0.55, output: 2.19 },
+    { name: 'DeepSeek-V3', input: 0.27, output: 1.10 },
+  ],
+  openrouter: [
+    { name: 'DeepSeek V4 (OR)', input: 0.40, output: 1.60 },
+    { name: 'Qwen 3 (OR)', input: 0.35, output: 1.40 },
+    { name: 'Claude Sonnet (OR)', input: 3.50, output: 17.00 },
+    { name: 'GPT-4o (OR)', input: 3.00, output: 12.00 },
+  ],
+  groq: [
+    { name: 'Llama 4 Scout', input: 0.12, output: 0.36 },
+    { name: 'Llama 4 Maverick', input: 0.22, output: 0.66 },
+    { name: 'Gemma 3 27B', input: 0.10, output: 0.20 },
+    { name: 'Mistral 8B', input: 0.05, output: 0.10 },
+  ]
+};
+
+const providerSelect = document.getElementById('provider');
+const modelSelect = document.getElementById('model');
+const inputTokens = document.getElementById('inputTokens');
+const outputTokens = document.getElementById('outputTokens');
+const sessionsPerDay = document.getElementById('sessionsPerDay');
+const contextRate = document.getElementById('contextRate');
+const contextRateDisplay = document.getElementById('contextRateDisplay');
+
+function updateModels() {
+  const provider = providerSelect.value;
+  const models = MODELS[provider] || [];
+  modelSelect.innerHTML = models.map((m, i) =>
+    `<option value="${i}" ${i === 0 ? 'selected' : ''}>${m.name}${m.note ? ' (' + m.note + ')' : ''}</option>`
+  ).join('');
+  calculate();
+}
+
+function calculate() {
+  const provider = providerSelect.value;
+  const modelIdx = parseInt(modelSelect.value) || 0;
+  const models = MODELS[provider] || [];
+  const model = models[modelIdx];
+  if (!model) return;
+
+  const inputTokensVal = parseInt(inputTokens.value) || 0;
+  const outputTokensVal = parseInt(outputTokens.value) || 0;
+  const sessions = parseInt(sessionsPerDay.value) || 1;
+  const contextPct = parseInt(contextRate.value) / 100;
+
+  const inputCost = (inputTokensVal / 1_000_000) * model.input;
+  const outputCost = (outputTokensVal / 1_000_000) * model.output;
+  const sessionCost = inputCost + outputCost;
+  
+  // With context retention, each session carries forward some tokens
+  const effectiveInputPerSession = inputTokensVal * (1 + contextPct * 3); // ~3 rounds of context retention
+  const effectiveOutputPerSession = outputTokensVal;
+  const effectiveInputCost = (effectiveInputPerSession / 1_000_000) * model.input;
+  const effectiveSessionCost = effectiveInputCost + (outputTokensVal / 1_000_000) * model.output;
+  
+  const dailyCost = effectiveSessionCost * sessions;
+  const monthlyCost = dailyCost * 30;
+
+  document.getElementById('dailyCost').textContent = '$' + dailyCost.toFixed(2);
+  document.getElementById('monthlyCost').textContent = '$' + monthlyCost.toFixed(2);
+  document.getElementById('tokensPerSession').textContent = (effectiveInputPerSession + effectiveOutputPerSession).toLocaleString();
+
+  // Build comparison table
+  const tbody = document.getElementById('priceBody');
+  tbody.innerHTML = '';
+  
+  // Sort models by total daily cost
+  const allModels = MODELS[provider] || [];
+  const sorted = allModels.map(m => {
+    const inputC = (inputTokensVal / 1_000_000) * m.input;
+    const outputC = (outputTokensVal / 1_000_000) * m.output;
+    const sessionC = inputC + outputC;
+    const dailyC = sessionC * sessions;
+    const monthlyC = dailyC * 30;
+    return { ...m, sessionC, dailyC, monthlyC };
+  }).sort((a, b) => a.dailyC - b.dailyC);
+
+  sorted.forEach((m, i) => {
+    const tr = document.createElement('tr');
+    const isSelected = i === modelIdx;
+    if (isSelected) tr.classList.add('highlight-row');
+    if (m.dailyC === 0) tr.classList.add('row-green');
+    
+    const perMSuffix = m.note ? ` <span style="color:var(--text-secondary);font-size:0.7rem">${m.note}</span>` : '';
+    tr.innerHTML = `
+      <td class="${isSelected ? 'model-header' : ''}">${isSelected ? '▶ ' : ''}${m.name}</td>
+      <td>${m.input !== undefined ? '$' + m.input.toFixed(2) : '-'}</td>
+      <td>${m.output !== undefined ? '$' + m.output.toFixed(2) : '-'}</td>
+      <td>${m.sessionC !== undefined ? '$' + m.sessionC.toFixed(4) : '-'}</td>
+      <td>${m.dailyC !== undefined ? '$' + m.dailyC.toFixed(2) : '-'}</td>
+      <td>${m.monthlyC !== undefined ? '$' + m.monthlyC.toFixed(2) : '-'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Event listeners
+providerSelect.addEventListener('change', updateModels);
+modelSelect.addEventListener('change', calculate);
+inputTokens.addEventListener('input', calculate);
+outputTokens.addEventListener('input', calculate);
+sessionsPerDay.addEventListener('input', calculate);
+
+contextRate.addEventListener('input', function() {
+  contextRateDisplay.textContent = this.value + '%';
+  calculate();
+});
+
+// Preset buttons
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    inputTokens.value = this.dataset.input;
+    outputTokens.value = this.dataset.output;
+    sessionsPerDay.value = this.dataset.sessions;
+    calculate();
+  });
+});
+
+// Init
+updateModels();
+</script>
+</body>
+</html>
